@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Tasks - Secure Task Portal</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <h1>Secure Task Portal</h1>
+    <p>Logged in as <strong th:text="${currentUser.username}">user</strong>
+       (<span th:text="${currentUser.role}">ROLE</span>) -
+       <a th:href="@{/logout}">Log out</a></p>
+
+    <h2 th:text="${currentUser.team != null ? currentUser.team.name + ' Tasks' : 'All Tasks (admin view)'}">Tasks</h2>
+    <table>
+        <tr><th>ID</th><th>Title</th><th>Status</th><th>Team</th></tr>
+        <tr th:each="task : ${tasks}">
+            <td th:text="${task.id}">1</td>
+            <td><a th:href="@{'/tasks/' + ${task.id}}" th:text="${task.title}">Title</a></td>
+            <td th:text="${task.status}">OPEN</td>
+            <td th:text="${task.team.name}">Team</td>
+        </tr>
+    </table>
+
+    <h3>New Task</h3>
+    <form th:action="@{/tasks/new}" method="post">
+        <input type="text" name="title" placeholder="Title" required>
+        <textarea name="description" placeholder="Description"></textarea>
+        <button type="submit">Create</button>
+    </form>
+</div>
+</body>
+</html>

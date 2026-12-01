@@ -1,0 +1,8 @@
+target/
+data/
+uploads/*
+!uploads/.gitkeep
+*.iml
+.idea/
+.vscode/
+*.log

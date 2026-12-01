@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${task.title}">Task</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+<div class="container">
+    <p><a th:href="@{/tasks}">&larr; Back to tasks</a></p>
+    <h1 th:text="${task.title}">Task title</h1>
+    <p th:text="${task.description}">Description</p>
+    <p>Team: <span th:text="${task.team.name}">Team</span> | Status: <span th:text="${task.status}">OPEN</span></p>
+
+    <h2>Documents</h2>
+    <ul>
+        <li th:each="doc : ${task.documents}">
+            <a th:href="@{'/tasks/' + ${task.id} + '/documents/' + ${doc.id}}" th:text="${doc.originalFilename}">file</a>
+        </li>
+    </ul>
+    <form th:action="@{'/tasks/' + ${task.id} + '/documents'}" method="post" enctype="multipart/form-data">
+        <input type="file" name="file" required>
+        <button type="submit">Upload</button>
+    </form>
+
+    <h2>Comments</h2>
+    <!-- v0 BASELINE: comment content rendered UNESCAPED (th:utext) -
+         intentional stored-XSS gap for this project's SSDLC exercise,
+         to be fixed in v1 (switch to th:text and/or sanitise input). -->
+    <div th:each="comment : ${task.comments}" class="comment">
+        <strong th:text="${comment.author != null ? comment.author.username : 'unknown'}">author</strong>:
+        <span th:utext="${comment.content}">comment</span>
+    </div>
+    <form th:action="@{'/tasks/' + ${task.id} + '/comments'}" method="post">
+        <textarea name="content" placeholder="Add a comment" required></textarea>
+        <button type="submit">Post comment</button>
+    </form>
+</div>
+</body>
+</html>
