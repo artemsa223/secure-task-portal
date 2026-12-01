@@ -35,7 +35,7 @@ The H2 console is available at <http://localhost:8080/h2-console>
 
 ## Version history (S-SDLC exercise)
 
-- **v0 (this branch/tag)** — AI-generated functional baseline, **before**
+- **v0 (this branch/tag)** —  functional baseline, **before**
   dedicated security hardening. Known, intentional gaps are documented
   inline in the code (see comments in `SecurityConfig`, `FileStorageService`,
   `TaskController`, `CommentController`) and are the basis for the
@@ -45,7 +45,7 @@ The H2 console is available at <http://localhost:8080/h2-console>
   - Stored XSS via unescaped comment rendering.
   - Unrestricted file upload (trusted filename, no type/size allow-list).
   - No session timeout / account lockout configuration.
-- **v1** — after AI-assisted implementation of the documented security
+- **v1** — the documented security
   requirements.
 - **v2** — after independent verification, remediation of confirmed
   findings, and regression testing.
