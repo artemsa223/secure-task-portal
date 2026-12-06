@@ -1,36 +1,71 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Tasks - Secure Task Portal</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<head th:replace="~{fragments :: head('Tasks')}"></head>
 <body>
-<div class="container">
-    <h1>Secure Task Portal</h1>
-    <p>Logged in as <strong th:text="${currentUser.username}">user</strong>
-       (<span th:text="${currentUser.role}">ROLE</span>) -
-       <a th:href="@{/logout}">Log out</a></p>
+<header th:replace="~{fragments :: navbar}"></header>
 
-    <h2 th:text="${currentUser.team != null ? currentUser.team.name + ' Tasks' : 'All Tasks (admin view)'}">Tasks</h2>
-    <table>
-        <tr><th>ID</th><th>Title</th><th>Status</th><th>Team</th></tr>
-        <tr th:each="task : ${tasks}">
-            <td th:text="${task.id}">1</td>
-            <td><a th:href="@{'/tasks/' + ${task.id}}" th:text="${task.title}">Title</a></td>
-            <td th:text="${task.status}">OPEN</td>
-            <td th:text="${task.team.name}">Team</td>
-        </tr>
-    </table>
+<main class="page">
+    <div class="page-header">
+        <div>
+            <p class="eyebrow" th:text="${currentUser.team != null ? currentUser.team.name : 'All teams'}">Team</p>
+            <h1 th:text="${currentUser.team != null ? 'Team tasks' : 'All tasks (admin view)'}">Tasks</h1>
+        </div>
+    </div>
 
-    <h3>New Task</h3>
-    <!-- SEC-04: explicit CSRF token -->
-    <form th:action="@{/tasks/new}" method="post">
-        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-        <input type="text" name="title" placeholder="Title" required>
-        <textarea name="description" placeholder="Description"></textarea>
-        <button type="submit">Create</button>
-    </form>
-</div>
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <section class="stats">
+        <div class="stat"><span class="stat-label">Total</span><span class="stat-value" th:text="${#lists.size(tasks)}">0</span></div>
+        <div class="stat stat-open"><span class="stat-label">Open</span><span class="stat-value" th:text="${countOpen}">0</span></div>
+        <div class="stat stat-progress"><span class="stat-label">In progress</span><span class="stat-value" th:text="${countInProgress}">0</span></div>
+        <div class="stat stat-done"><span class="stat-label">Done</span><span class="stat-value" th:text="${countDone}">0</span></div>
+    </section>
+
+    <div class="grid-2">
+        <section class="card">
+            <div class="card-header"><h2>Tasks</h2></div>
+            <div th:if="${#lists.isEmpty(tasks)}" class="empty">No tasks yet. Create the first one.</div>
+            <table class="table" th:unless="${#lists.isEmpty(tasks)}">
+                <thead>
+                <tr><th>#</th><th>Title</th><th>Status</th><th>Team</th></tr>
+                </thead>
+                <tbody>
+                <tr th:each="task : ${tasks}">
+                    <td class="muted" th:text="${task.id}">1</td>
+                    <td><a class="task-link" th:href="@{/tasks/{id}(id=${task.id})}" th:text="${task.title}">Title</a></td>
+                    <td><span class="badge" th:classappend="${'badge-' + #strings.toLowerCase(task.status)}"
+                              th:text="${#strings.replace(task.status, '_', ' ')}">OPEN</span></td>
+                    <td><span class="pill" th:text="${task.team != null ? task.team.name : '-'}">Team</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <aside class="card">
+            <div class="card-header"><h2>New task</h2></div>
+            <form th:action="@{/tasks/new}" method="post" class="stack">
+                <label class="field">
+                    <span>Title</span>
+                    <input type="text" name="title" maxlength="200" required placeholder="e.g. Review supplier contract">
+                </label>
+                <label class="field">
+                    <span>Description</span>
+                    <textarea name="description" maxlength="2000" rows="4" placeholder="Optional details"></textarea>
+                </label>
+                <!-- Only the admin chooses a team; for other users the server always uses their own team. -->
+                <label class="field" th:if="${teams != null}">
+                    <span>Team</span>
+                    <select name="teamId" required>
+                        <option value="" disabled selected>Choose a team</option>
+                        <option th:each="team : ${teams}" th:value="${team.id}" th:text="${team.name}">Team</option>
+                    </select>
+                </label>
+                <button type="submit" class="btn btn-primary">Create task</button>
+            </form>
+        </aside>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

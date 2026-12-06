@@ -1,22 +1,36 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Login - Secure Task Portal</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
-<body>
-<div class="container">
-    <h1>Secure Task Portal</h1>
-    <h2>Login</h2>
-    <form th:action="@{/login}" method="post">
-        <label>Username</label>
-        <input type="text" name="username" required>
-        <label>Password</label>
-        <input type="password" name="password" required>
-        <button type="submit">Log in</button>
-    </form>
-    <p><em>Demo accounts: admin / manager.alpha / member.alpha / member.beta (see README for passwords)</em></p>
-</div>
+<head th:replace="~{fragments :: head('Sign in')}"></head>
+<body class="auth-body">
+<main class="auth-wrap">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <span class="brand-mark brand-mark-lg">S</span>
+            <h1>Secure Task Portal</h1>
+            <p class="muted">Sign in to see your team's tasks and documents</p>
+        </div>
+
+        <!-- One generic message for wrong password, unknown user and lockout (no enumeration). -->
+        <div class="alert alert-error" th:if="${param.error}">
+            Invalid username or password, or the account is temporarily locked.
+        </div>
+        <div class="alert alert-success" th:if="${param.logout}">You have been signed out.</div>
+        <div class="alert alert-info" th:if="${param.expired}">Your session expired. Please sign in again.</div>
+
+        <form th:action="@{/login}" method="post" class="stack">
+            <label class="field">
+                <span>Username</span>
+                <input type="text" name="username" autocomplete="username" maxlength="100" required autofocus>
+            </label>
+            <label class="field">
+                <span>Password</span>
+                <input type="password" name="password" autocomplete="current-password" maxlength="200" required>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+        </form>
+
+        <p class="hint">Demo accounts (synthetic): admin, manager.alpha, member.alpha, member.beta - see README.</p>
+    </div>
+</main>
 </body>
 </html>

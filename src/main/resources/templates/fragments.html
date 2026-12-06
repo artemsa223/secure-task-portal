@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<!--
+  Shared layout fragments (v2 UI).
+  No inline <script> or style="" attributes anywhere: the v2
+  Content-Security-Policy only allows scripts/styles from 'self'.
+-->
+<head th:fragment="head(title)">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Secure Task Portal'">Secure Task Portal</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+
+<header th:fragment="navbar" class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" th:href="@{/tasks}">
+            <span class="brand-mark">S</span>
+            <span class="brand-name">Secure Task Portal</span>
+        </a>
+        <div class="topbar-right" sec:authorize="isAuthenticated()">
+            <div class="user-chip">
+                <span class="avatar" th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">A</span>
+                <span class="user-name" sec:authentication="name">user</span>
+                <span class="role-badge role-admin" sec:authorize="hasRole('ADMIN')">Admin</span>
+                <span class="role-badge role-manager" sec:authorize="hasRole('MANAGER')">Manager</span>
+                <span class="role-badge role-member" sec:authorize="hasRole('MEMBER')">Member</span>
+            </div>
+            <!-- v2: logout is a CSRF-protected POST (a GET link no longer works once CSRF is on) -->
+            <form th:action="@{/logout}" method="post" class="inline-form">
+                <button type="submit" class="btn btn-ghost btn-sm">Log out</button>
+            </form>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="flash" class="flash-area">
+    <div class="alert alert-success" th:if="${success}" th:text="${success}">Saved.</div>
+    <div class="alert alert-error" th:if="${error}" th:text="${error}">Something went wrong.</div>
+</div>
+
+<footer th:fragment="footer" class="footer">
+    Secure Task Portal · CA3 Application Security · synthetic data only
+</footer>
+
+</body>
+</html>

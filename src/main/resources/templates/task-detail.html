@@ -1,46 +1,111 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title th:text="${task.title}">Task</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<head th:replace="~{fragments :: head(${task.title})}"></head>
 <body>
-<div class="container">
-    <p><a th:href="@{/tasks}">&larr; Back to tasks</a></p>
-    <h1 th:text="${task.title}">Task title</h1>
-    <p th:text="${task.description}">Description</p>
-    <p>Team: <span th:text="${task.team.name}">Team</span> | Status: <span th:text="${task.status}">OPEN</span></p>
+<header th:replace="~{fragments :: navbar}"></header>
 
-    <h2>Documents</h2>
-    <ul>
-        <li th:each="doc : ${task.documents}">
-            <a th:href="@{'/tasks/' + ${task.id} + '/documents/' + ${doc.id}}" th:text="${doc.originalFilename}">file</a>
-        </li>
-    </ul>
-    <!-- SEC-04: explicit CSRF token (Spring Security + the Thymeleaf
-         security dialect also auto-inject this, but it's made explicit
-         here for clarity/traceability in the report). -->
-    <form th:action="@{'/tasks/' + ${task.id} + '/documents'}" method="post" enctype="multipart/form-data">
-        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-        <input type="file" name="file" required>
-        <button type="submit">Upload</button>
-    </form>
+<main class="page">
+    <a class="back-link" th:href="@{/tasks}">&larr; Back to tasks</a>
 
-    <h2>Comments</h2>
-    <!-- SEC-02 (v1 HARDENED): comment content is now rendered with
-         th:text, which HTML-escapes it, instead of v0's th:utext.
-         A comment containing <script>...</script> is now displayed as
-         literal text rather than executed - fixing the stored XSS. -->
-    <div th:each="comment : ${task.comments}" class="comment">
-        <strong th:text="${comment.author != null ? comment.author.username : 'unknown'}">author</strong>:
-        <span th:text="${comment.content}">comment</span>
+    <div class="page-header">
+        <div>
+            <p class="eyebrow">
+                <span class="pill" th:text="${task.team.name}">Team</span>
+                <span class="muted">Task #<span th:text="${task.id}">1</span></span>
+            </p>
+            <h1 th:text="${task.title}">Task title</h1>
+        </div>
+        <span class="badge badge-lg" th:classappend="${'badge-' + #strings.toLowerCase(task.status)}"
+              th:text="${#strings.replace(task.status, '_', ' ')}">OPEN</span>
     </div>
-    <form th:action="@{'/tasks/' + ${task.id} + '/comments'}" method="post">
-        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
-        <textarea name="content" placeholder="Add a comment" required></textarea>
-        <button type="submit">Post comment</button>
-    </form>
-</div>
+
+    <div th:replace="~{fragments :: flash}"></div>
+
+    <div class="grid-2">
+        <div class="stack-lg">
+            <section class="card">
+                <div class="card-header"><h2>Description</h2></div>
+                <!-- SEC-02: th:text HTML-escapes all user content -->
+                <p class="description" th:text="${#strings.isEmpty(task.description) ? 'No description.' : task.description}">Description</p>
+                <p class="meta">
+                    Created by <strong th:text="${task.createdBy != null ? task.createdBy.username : 'unknown'}">user</strong>
+                    on <span th:text="${#temporals.format(task.createdAt, 'dd MMM yyyy, HH:mm')}">date</span>
+                </p>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Comments</h2>
+                    <span class="count" th:text="${#lists.size(task.comments)}">0</span>
+                </div>
+                <div th:if="${#lists.isEmpty(task.comments)}" class="empty">No comments yet.</div>
+                <ul class="comments">
+                    <li th:each="comment : ${task.comments}" class="comment">
+                        <span class="avatar avatar-sm"
+                              th:text="${comment.author != null ? #strings.toUpperCase(#strings.substring(comment.author.username, 0, 1)) : '?'}">A</span>
+                        <div class="comment-body">
+                            <div class="comment-head">
+                                <strong th:text="${comment.author != null ? comment.author.username : 'unknown'}">author</strong>
+                                <span class="muted" th:text="${#temporals.format(comment.createdAt, 'dd MMM, HH:mm')}">time</span>
+                            </div>
+                            <!-- SEC-02: escaped output (v0 used th:utext -> stored XSS) -->
+                            <p th:text="${comment.content}">comment</p>
+                        </div>
+                    </li>
+                </ul>
+                <form th:action="@{/tasks/{id}/comments(id=${task.id})}" method="post" class="stack">
+                    <textarea name="content" rows="3" maxlength="1000" required placeholder="Write a comment..."></textarea>
+                    <div><button type="submit" class="btn btn-primary">Post comment</button></div>
+                </form>
+            </section>
+        </div>
+
+        <aside class="stack-lg">
+            <section class="card">
+                <div class="card-header"><h2>Status</h2></div>
+                <form th:action="@{/tasks/{id}/status(id=${task.id})}" method="post" class="row-form">
+                    <select name="status">
+                        <option th:each="s : ${statuses}" th:value="${s}" th:text="${#strings.replace(s, '_', ' ')}"
+                                th:selected="${s == task.status}">OPEN</option>
+                    </select>
+                    <button type="submit" class="btn btn-secondary">Update</button>
+                </form>
+            </section>
+
+            <section class="card">
+                <div class="card-header">
+                    <h2>Documents</h2>
+                    <span class="count" th:text="${#lists.size(task.documents)}">0</span>
+                </div>
+                <div th:if="${#lists.isEmpty(task.documents)}" class="empty">No documents uploaded.</div>
+                <ul class="files">
+                    <li th:each="doc : ${task.documents}">
+                        <span class="file-icon">&#128196;</span>
+                        <a th:href="@{/tasks/{t}/documents/{d}(t=${task.id},d=${doc.id})}" th:text="${doc.originalFilename}">file</a>
+                    </li>
+                </ul>
+                <form th:action="@{/tasks/{id}/documents(id=${task.id})}" method="post" enctype="multipart/form-data" class="stack">
+                    <input type="file" name="file" required class="file-input">
+                    <p class="hint">Allowed: <span th:text="${allowedTypes}">types</span> · max 5 MB</p>
+                    <div><button type="submit" class="btn btn-secondary">Upload</button></div>
+                </form>
+            </section>
+
+            <section class="card card-danger" th:if="${canManage}">
+                <div class="card-header"><h2>Delete task</h2></div>
+                <p class="hint">Removes the task, its comments and its documents. This cannot be undone.</p>
+                <form th:action="@{/tasks/{id}/delete(id=${task.id})}" method="post" class="stack">
+                    <label class="checkbox">
+                        <input type="checkbox" name="confirm" value="yes" required>
+                        <span>I understand, delete this task</span>
+                    </label>
+                    <div><button type="submit" class="btn btn-danger">Delete task</button></div>
+                </form>
+            </section>
+        </aside>
+    </div>
+</main>
+
+<footer th:replace="~{fragments :: footer}"></footer>
 </body>
 </html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments :: head('Error')}"></head>
+<body>
+<header th:replace="~{fragments :: navbar}"></header>
+<main class="page page-narrow">
+    <!-- v2: replaces the Whitelabel page. Shows only the status code -
+         no exception class, message or stack trace (see application.properties). -->
+    <section class="card error-card">
+        <div class="error-code" th:text="${status != null ? status : 'Error'}">500</div>
+        <h1 th:text="${status == 404 ? 'Page not found' : (status == 400 ? 'Bad request' : 'Something went wrong')}">Something went wrong</h1>
+        <p class="muted">The request could not be completed.</p>
+        <a class="btn btn-primary" th:href="@{/tasks}">Back to your tasks</a>
+    </section>
+</main>
+</body>
+</html>
