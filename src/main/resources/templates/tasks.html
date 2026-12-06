@@ -24,7 +24,9 @@
     </table>
 
     <h3>New Task</h3>
+    <!-- SEC-04: explicit CSRF token -->
     <form th:action="@{/tasks/new}" method="post">
+        <input type="hidden" th:if="${_csrf}" th:name="${_csrf.parameterName}" th:value="${_csrf.token}"/>
         <input type="text" name="title" placeholder="Title" required>
         <textarea name="description" placeholder="Description"></textarea>
         <button type="submit">Create</button>

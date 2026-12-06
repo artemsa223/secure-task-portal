@@ -19,6 +19,16 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.nio.file.Paths;
 
+/*
+ * v1 HARDENED - addresses:
+ *  - SEC-01 (Authorization/IDOR): download() now re-uses
+ *    TaskController.assertCanAccessTask so a document can only be
+ *    fetched by a member of the owning task's team (or an ADMIN).
+ *  - SEC-03 (Secure File Upload Handling): the actual sanitisation,
+ *    extension allow-list and size limits live in FileStorageService;
+ *    this controller now surfaces a clear error to the user instead of
+ *    silently trusting whatever FileStorageService is given.
+ */
 @Controller
 @RequestMapping("/tasks/{taskId}/documents")
 public class DocumentController {
@@ -41,11 +51,13 @@ public class DocumentController {
         Task task = taskRepository.findById(taskId).orElseThrow();
         User current = userRepository.findByUsername(auth.getName());
 
-        String storedPath = fileStorageService.store(file);
+        TaskController.assertCanAccessTask(current, task);
+
+        FileStorageService.StoredFile stored = fileStorageService.store(file);
 
         Document doc = new Document();
-        doc.setOriginalFilename(file.getOriginalFilename());
-        doc.setStoredPath(storedPath);
+        doc.setOriginalFilename(stored.sanitizedOriginalName());
+        doc.setStoredPath(stored.absolutePath());
         doc.setTask(task);
         doc.setUploadedBy(current);
         documentRepository.save(doc);
@@ -53,12 +65,14 @@ public class DocumentController {
         return "redirect:/tasks/" + taskId;
     }
 
-    // v0 BASELINE gap: no check that the requested document belongs to a
-    // task the current user is allowed to see (same IDOR family as tasks).
     @GetMapping("/{docId}")
     @ResponseBody
-    public ResponseEntity<Resource> download(@PathVariable Long taskId, @PathVariable Long docId) {
+    public ResponseEntity<Resource> download(@PathVariable Long taskId, @PathVariable Long docId, Authentication auth) {
         Document doc = documentRepository.findById(docId).orElseThrow();
+        User current = userRepository.findByUsername(auth.getName());
+
+        TaskController.assertCanAccessTask(current, doc.getTask());
+
         Resource resource = new FileSystemResource(Paths.get(doc.getStoredPath()));
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + doc.getOriginalFilename() + "\"")
