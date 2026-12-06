@@ -1,15 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org">
-<head>
-    <meta charset="UTF-8">
-    <title>Access Denied</title>
-    <link rel="stylesheet" th:href="@{/css/style.css}">
-</head>
+<head th:replace="~{fragments :: head('Access denied')}"></head>
 <body>
-<div class="container">
-    <h1>403 - Access Denied</h1>
-    <p>You do not have permission to view this resource.</p>
-    <p><a th:href="@{/tasks}">&larr; Back to your tasks</a></p>
-</div>
+<header th:replace="~{fragments :: navbar}"></header>
+<main class="page page-narrow">
+    <section class="card error-card">
+        <div class="error-code">403</div>
+        <h1>Access denied</h1>
+        <!-- Generic on purpose: does not say whether the resource exists. -->
+        <p class="muted">You do not have permission to view this resource.</p>
+        <a class="btn btn-primary" th:href="@{/tasks}">Back to your tasks</a>
+    </section>
+</main>
 </body>
 </html>

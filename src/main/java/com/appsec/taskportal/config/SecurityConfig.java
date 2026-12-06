@@ -2,6 +2,7 @@ package com.appsec.taskportal.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -9,76 +10,91 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /*
- * v1 HARDENED SECURITY CONFIG - addresses SEC-04 (Session Management &
- * CSRF Protection) from the project's security requirements.
+ * v2 VERIFIED / REMEDIATED SECURITY CONFIG.
  *
- * Changes from v0:
- *  - CSRF protection is ENABLED for all application endpoints. It is
- *    deliberately ignored only for /h2-console/** (a third-party admin
- *    console used solely for local development, which cannot submit
- *    Spring Security's CSRF token) - this is a scoped, documented
- *    exception, not a blanket disable.
- *  - Session fixation protection (session ID changed on login) is
- *    explicit, sessions are capped at 1 concurrent session per user,
- *    and an inactive session now expires (see
- *    server.servlet.session.timeout in application.properties) and
- *    redirects to /login?expired instead of silently failing.
+ * Kept from v1 (verified working): CSRF protection, session fixation
+ * protection, 15-minute idle timeout, 1 concurrent session per user.
  *
- * SEC-01 (Authorization/IDOR) is addressed at the controller level
- * (TaskController, DocumentController), not here, because the access
- * check depends on business data (task.team vs current user's team)
- * that Spring Security's URL-based rules cannot express cleanly.
- *
- * Remaining, consciously out-of-scope for this iteration (documented
- * for the report's "limitations" discussion): account lockout /
- * brute-force protection on login, and explicit security response
- * headers (CSP, HSTS) - these were not part of the 4 security user
- * stories selected for this project's scope.
+ * Changed in v2 after independent verification:
+ *  - H2 console: v1 left /h2-console/** open to unauthenticated users AND
+ *    excluded it from CSRF ("documented exception"). The console runs
+ *    arbitrary SQL with the blank 'sa' password. v2 disables the console
+ *    (spring.h2.console.enabled=false) and removes both exceptions.
+ *  - Logout: v1 enabled CSRF but the UI still used a GET link to /logout.
+ *    With CSRF enabled Spring Security only accepts POST /logout, so the
+ *    link did not log the user out. v2 uses a POST form (CSRF-protected),
+ *    invalidates the session and deletes the JSESSIONID cookie.
+ *  - Brute force: v1 declared lockout out of scope. v2 adds
+ *    LoginAttemptService + custom success/failure handlers.
+ *  - Security headers: v1 declared CSP out of scope. v2 adds a strict
+ *    Content-Security-Policy (no inline script, 'self' only) as defence in
+ *    depth for SEC-02 (XSS), plus Referrer-Policy, Permissions-Policy and
+ *    explicit X-Frame-Options DENY (clickjacking).
+ *  - Method security enabled so destructive endpoints can be restricted
+ *    by role (@PreAuthorize on task deletion).
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
+
+    static final String CONTENT_SECURITY_POLICY =
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+            + "font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // Required so Spring Security's SessionRegistry is notified when a
-    // session is destroyed (e.g. logout), keeping the maximumSessions(1)
-    // concurrency control in SecurityFilterChain accurate.
     @Bean
     public HttpSessionEventPublisher httpSessionEventPublisher() {
         return new HttpSessionEventPublisher();
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http,
+                                           AuthEventHandlers.LoginSuccessHandler successHandler,
+                                           AuthEventHandlers.LoginFailureHandler failureHandler) throws Exception {
         http
             .csrf(csrf -> csrf
                 .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler())
-                .ignoringRequestMatchers("/h2-console/**")
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/login", "/css/**", "/h2-console/**").permitAll()
+                .requestMatchers("/login", "/css/**", "/error", "/error/**").permitAll()
                 .anyRequest().authenticated()
             )
-            .headers(headers -> headers.frameOptions(frame -> frame.disable())) // needed for h2-console
             .formLogin(form -> form
                 .loginPage("/login")
-                .defaultSuccessUrl("/tasks", true)
+                .successHandler(successHandler)
+                .failureHandler(failureHandler)
                 .permitAll()
             )
-            .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
+            .logout(logout -> logout
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login?logout")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+                .deleteCookies("JSESSIONID")
+            )
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .sessionFixation(fixation -> fixation.migrateSession())
                 .invalidSessionUrl("/login?expired")
                 .maximumSessions(1)
                 .expiredUrl("/login?expired")
+            )
+            .headers(headers -> headers
+                .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                .frameOptions(frame -> frame.deny())
+                .referrerPolicy(referrer -> referrer.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+                .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
+                        "camera=(), microphone=(), geolocation=(), payment=()"))
             )
             .exceptionHandling(exceptions -> exceptions
                 .accessDeniedPage("/error/403")
